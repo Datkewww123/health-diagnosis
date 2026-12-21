@@ -1,20 +1,29 @@
+const fs = require('fs');
 const { Sequelize } = require('sequelize');
+
+const dbHost = process.env.DB_HOST || '127.0.0.1';
+const isLocalHost = dbHost === '127.0.0.1' || dbHost === 'localhost';
+const useSsl = process.env.DB_SSL === 'true' || (!isLocalHost && process.env.DB_SSL !== 'false');
+
+const sslConfig = useSsl
+  ? {
+      minVersion: 'TLSv1.2',
+      rejectUnauthorized: true,
+      ...(process.env.DB_SSL_CA ? { ca: fs.readFileSync(process.env.DB_SSL_CA, 'utf8') } : {})
+    }
+  : undefined;
 
 const sequelize = new Sequelize(
   process.env.DB_NAME || 'health_diagnosis_db',
   process.env.DB_USER || 'root',
   process.env.DB_PASSWORD || '',
   {
-    host: process.env.DB_HOST || '127.0.0.1',
+    host: dbHost,
     port: process.env.DB_PORT || 3306,
     dialect: 'mysql',
     logging: false, // Tắt log query SQL để tránh rối terminal
     timezone: '+07:00', // Khớp múi giờ Việt Nam
-    dialectOptions: {
-      ssl: {
-        rejectUnauthorized: false
-      }
-    },
+    ...(sslConfig ? { dialectOptions: { ssl: sslConfig } } : {}),
     define: {
       timestamps: true,
       underscored: true, // dùng snake_case (created_at, updated_at) trong MySQL
