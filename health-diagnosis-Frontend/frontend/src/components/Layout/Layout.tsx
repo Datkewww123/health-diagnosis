@@ -28,19 +28,41 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const location = useLocation();
 
   const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      return true;
+    }
     return localStorage.getItem("sidebar-collapsed") === "true";
   });
   const [isDropdownOpen, setIsDropdownOpen] = useState<boolean>(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    localStorage.setItem("sidebar-collapsed", String(isCollapsed));
+    if (window.innerWidth >= 768) {
+      localStorage.setItem("sidebar-collapsed", String(isCollapsed));
+    }
   }, [isCollapsed]);
+
+  // Tự động thu gọn sidebar trên màn hình hẹp và khôi phục trạng thái desktop khi mở rộng lại
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(max-width: 767px)");
+    const handleViewportChange = (event: MediaQueryListEvent) => {
+      if (event.matches) {
+        setIsCollapsed(true);
+      } else {
+        setIsCollapsed(localStorage.getItem("sidebar-collapsed") === "true");
+      }
+    };
+    mediaQuery.addEventListener("change", handleViewportChange);
+    return () => mediaQuery.removeEventListener("change", handleViewportChange);
+  }, []);
 
   // Xóa state chẩn đoán tạm thời nếu người dùng rời khỏi luồng /predict và /disease/*
   useEffect(() => {
     if (location.pathname !== "/predict" && !location.pathname.startsWith("/disease/")) {
       sessionStorage.removeItem("__predict_state");
+    }
+    if (window.innerWidth < 768) {
+      setIsCollapsed(true);
     }
   }, [location.pathname]);
 
@@ -79,10 +101,19 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex transition-colors duration-300">
+      {/* MOBILE BACKDROP */}
+      {!isCollapsed && (
+        <div
+          className="fixed inset-0 z-30 bg-slate-900/40 backdrop-blur-[1px] md:hidden print:hidden"
+          onClick={() => setIsCollapsed(true)}
+          aria-hidden="true"
+        />
+      )}
+
       {/* SIDEBAR */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-30 flex flex-col bg-gradient-to-b from-primary via-primary to-primary-dark text-white border-r border-slate-200/10 transition-all duration-300 print:hidden ${
-          isCollapsed ? "w-16" : "w-64"
+        className={`fixed top-0 bottom-0 left-0 z-40 flex flex-col bg-gradient-to-b from-primary via-primary to-primary-dark text-white border-r border-slate-200/10 transition-all duration-300 print:hidden ${
+          isCollapsed ? "w-16" : "w-64 shadow-2xl md:shadow-none"
         }`}
       >
         {/* Brand */}
@@ -109,6 +140,11 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               <Link
                 key={item.path}
                 to={item.path}
+                onClick={() => {
+                  if (window.innerWidth < 768) {
+                    setIsCollapsed(true);
+                  }
+                }}
                 className={`flex items-center gap-3.5 px-3 py-3 rounded-xl font-semibold transition-all duration-200 ${
                   isActive
                     ? "bg-white/15 text-white shadow-sm"
@@ -127,7 +163,12 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         <div className="border-t border-white/10 p-3 bg-primary-dark/20 flex items-center justify-between gap-1 shrink-0">
           {isLoggedIn && user ? (
             <div
-              onClick={() => navigate("/profile")}
+              onClick={() => {
+                if (window.innerWidth < 768) {
+                  setIsCollapsed(true);
+                }
+                navigate("/profile");
+              }}
               className={`flex items-center gap-2.5 p-1.5 rounded-xl hover:bg-white/5 cursor-pointer transition-all duration-200 min-w-0 flex-1 ${
                 isCollapsed ? "justify-center" : ""
               }`}
@@ -151,7 +192,12 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             </div>
           ) : (
             <div
-              onClick={() => navigate("/login")}
+              onClick={() => {
+                if (window.innerWidth < 768) {
+                  setIsCollapsed(true);
+                }
+                navigate("/login");
+              }}
               className={`flex items-center gap-2.5 p-1.5 rounded-xl hover:bg-white/5 cursor-pointer transition-all duration-200 min-w-0 flex-1 ${
                 isCollapsed ? "justify-center" : ""
               }`}
@@ -202,9 +248,17 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         }`}
       >
         {/* HEADER */}
-        <header className="sticky top-0 right-0 z-20 h-16 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 flex items-center justify-between px-6 transition-colors duration-300 print:hidden">
+        <header className="sticky top-0 right-0 z-20 h-16 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 flex items-center justify-between px-4 md:px-6 transition-colors duration-300 print:hidden">
           {/* Left: Breadcrumbs & Toggle sidebar on small screens */}
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setIsCollapsed((prev) => !prev)}
+              className="md:hidden p-2 -ml-1 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-primary transition-colors shrink-0"
+              aria-label={isCollapsed ? "Mở rộng menu" : "Thu gọn menu"}
+            >
+              <Menu className="h-5 w-5" />
+            </button>
             <Breadcrumbs />
           </div>
 
